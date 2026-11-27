@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>학과 찾기 · 대학·학과 카드</title><link rel="stylesheet" href="style.css"></head>
+<body><header><a class="brand" href="index.html">대학·학과 카드</a><nav><a href="search.html">학과 찾기</a><a href="u/index.html">대학</a><a href="g/index.html">학과군</a><a href="su/index.html">특수대학</a></nav></header>
+<main><h1>학과 찾기</h1>
+<div class="filters">
+<input type="search" id="q" placeholder="학과·대학·학과군 이름 (띄어 쓰면 모두 들어간 것)" aria-label="찾을 말">
+<select id="c" aria-label="계열"><option value="">계열 전체</option></select>
+<select id="r" aria-label="지역"><option value="">지역 전체</option></select>
+<label><input type="checkbox" id="z"> 수능 최저 없음만</label>
+</div>
+<p class="meta" id="n">불러오는 중…</p>
+<ul class="res" id="out"></ul>
+<p class="meta">'수능 최저 없음'은 카드의 수능최저 칸이 모든 전형 '없음'인 학과입니다. 자세한 기준은 학과 카드에서 확인하세요.</p>
+</main>
+<footer><p>숫자는 각 대학 2028학년도 입학전형 시행계획·모집요강과 대학어디가(adiga.kr)에서 옮겼습니다. 지원 전에는 꼭 대학 원문을 확인하세요.</p><p>마지막 갱신 2026-11-27</p></footer>
+<script>
+const $=id=>document.getElementById(id);let D=[];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const norm=s=>String(s).toLowerCase().replace(/[\s·ㆍ()]/g,'');
+function opts(sel,vals){[...new Set(vals.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko')).forEach(v=>{const o=document.createElement('option');o.value=o.textContent=v;sel.appendChild(o)})}
+function run(){
+  const words=$('q').value.trim().split(/\s+/).filter(Boolean).map(norm),c=$('c').value,r=$('r').value,z=$('z').checked;
+  const p=new URLSearchParams();if($('q').value.trim())p.set('q',$('q').value.trim());if(c)p.set('c',c);if(r)p.set('r',r);if(z)p.set('z','1');
+  history.replaceState(null,'','?'+p.toString());
+  const any=words.length||c||r||z;
+  let hits=D.filter(x=>{
+    if(c&&x.c!==c)return false;if(r&&x.r!==r)return false;if(z&&!x.z)return false;
+    if(!words.length)return true;
+    const hay=norm([x.n,x.uv||'',(x.g||[]).join(' '),(x.a||[]).join(' ')].join(' '));
+    return words.every(w=>hay.includes(w));
+  });
+  if(!any)hits=[];
+  hits.sort((a,b)=>(a.k==='학과군'?0:a.k==='대학'||a.k==='특수대학'?1:2)-(b.k==='학과군'?0:b.k==='대학'||b.k==='특수대학'?1:2)||a.n.localeCompare(b.n,'ko'));
+  $('n').textContent=any?`${hits.length}개${hits.length>300?' (앞 300개만 보임, 더 좁혀 보세요)':''}`:`학과 ${D.filter(x=>x.k==='학과'||x.k==='특수학과').length}개에서 찾습니다. 위에 이름을 치거나 계열·지역을 고르세요.`;
+  $('out').innerHTML=hits.slice(0,300).map(x=>{
+    let sub=[];if(x.uv)sub.push(esc(x.uv));if(x.c)sub.push(esc(x.c));if(x.q)sub.push('정원 '+esc(x.q));if(x.m)sub.push('수능 최저: '+esc(x.m));if(x.g&&x.g.length)sub.push(esc(x.g.join(', ')));if(x.r&&!x.uv)sub.push(esc(x.r));
+    return `<li><span class="k">${esc(x.k)}</span><a href="${x.u}">${esc(x.n)}</a><div class="meta">${sub.join(' · ')}</div></li>`}).join('');
+}
+fetch('search.json').then(r=>r.json()).then(d=>{D=d;
+  opts($('c'),D.filter(x=>x.k==='학과'||x.k==='특수학과').map(x=>x.c));
+  const order=['서울','경기','인천','강원','대전','세종','충북','충남','광주','전북','전남','대구','경북','부산','울산','경남','제주'];
+  order.filter(v=>D.some(x=>x.r===v)).forEach(v=>{const o=document.createElement('option');o.value=o.textContent=v;$('r').appendChild(o)});
+  const p=new URLSearchParams(location.search);$('q').value=p.get('q')||'';$('c').value=p.get('c')||'';$('r').value=p.get('r')||'';$('z').checked=p.get('z')==='1';
+  ['q','c','r','z'].forEach(id=>$(id).addEventListener('input',run));run();
+});
+</script></body></html>
